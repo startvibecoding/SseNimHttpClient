@@ -30,3 +30,5 @@ task examples, "Build example programs":
   exec "nim c -d:ssl examples/post_json.nim"
   exec "nim c -d:ssl examples/sse_listen.nim"
   exec "nim c -d:ssl examples/async_https.nim"
+  exec "nim c -d:ssl examples/openai_sse.nim"
+  exec "nim c -d:ssl examples/anthropic_sse.nim"

@@ -97,6 +97,12 @@ run-sse: $(EX_DIR)/sse_listen
 run-async-https: $(EX_DIR)/async_https
 	$(EX_DIR)/async_https
 
+run-openai-sse: $(EX_DIR)/openai_sse
+	$(EX_DIR)/openai_sse
+
+run-anthropic-sse: $(EX_DIR)/anthropic_sse
+	$(EX_DIR)/anthropic_sse
+
 ## Clean all build artifacts
 clean:
 	@echo "Cleaning build artifacts..."
@@ -142,7 +148,7 @@ help:
 	@echo "  make test           — Run all tests"
 	@echo "  make test-<name>    — Run specific test (basic, url, request, http11, sse, sse-ext, https, errors)"
 	@echo "  make examples       — Build all examples"
-	@echo "  make run-<example>  — Build and run example (basic-get, post-json, sse, async-https)"
+	@echo "  make run-<example>  — Build and run example (basic-get, post-json, sse, async-https, openai-sse, anthropic-sse)"
 	@echo "  make clean          — Remove build artifacts"
 	@echo "  make distclean      — Remove all caches"
 	@echo "  make install        — Install via nimble"

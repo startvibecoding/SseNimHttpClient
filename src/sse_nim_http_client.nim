@@ -348,3 +348,34 @@ proc sse*(builder: ClientBuilder, onEvent: proc(ev: SseEvent),
     result.error = e
     if onError != nil:
       onError(e)
+
+## SSE 同步（POST）：流式接收事件，支持请求体
+proc ssePost*(builder: ClientBuilder, body: string = "",
+              contentType: string = "",
+              onEvent: proc(ev: SseEvent),
+              onError: proc(e: ref Exception) = nil): HttpResult {.discardable.} =
+  new(result)
+  try:
+    let conn = newConnection(builder.url, builder.timeoutMs)
+    try:
+      conn.connect()
+      if builder.url.scheme == "https":
+        conn.startTls(builder.tlsConfig)
+
+      let req = newRequest(HttpPost, builder.url)
+      for k, v in builder.headers.pairs:
+        req.header(k, v)
+      req.header("accept", "text/event-stream")
+      req.header("cache-control", "no-cache")
+
+      if body.len > 0:
+        req.setBody(body, contentType)
+
+      conn.send($req)
+      readSseResponse(conn, onEvent, onError)
+    finally:
+      conn.close()
+  except Exception as e:
+    result.error = e
+    if onError != nil:
+      onError(e)
