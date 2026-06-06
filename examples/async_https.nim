@@ -1,5 +1,5 @@
 import std/asyncdispatch
-import ../src/sse_nim_http_client
+import sse_nim_http_client
 
 ## 异步 HTTPS GET 示例
 

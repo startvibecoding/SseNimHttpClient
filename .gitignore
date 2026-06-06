@@ -1,10 +1,25 @@
-# Nim compiled binaries
-*
-!*.*
-!*/
+# Nim compiled binaries (no extension)
+examples/basic_get
+examples/post_json
+examples/sse_listen
+examples/async_https
+tests/test_basic
+tests/test_url
+tests/test_request
+tests/test_http11
+tests/test_sse
+tests/test_sse_extended
+tests/test_https
+tests/test_errors
+src/sse_nim_http_client
 
-# Nimble
+# Nim cache
+nimcache/
 nimblecache/
+*.exe
+*.dll
+*.so
+*.dylib
 
 # IDE
 .vscode/

@@ -1,4 +1,4 @@
-import ../src/sse_nim_http_client
+import sse_nim_http_client
 
 ## 基本 GET 请求示例
 

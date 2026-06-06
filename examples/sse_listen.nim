@@ -1,4 +1,4 @@
-import ../src/sse_nim_http_client
+import sse_nim_http_client
 
 ## SSE 流式监听示例
 
