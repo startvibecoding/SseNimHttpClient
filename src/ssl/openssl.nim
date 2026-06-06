@@ -47,7 +47,7 @@ proc createNetSslContext*(config: TlsConfig): net.SslContext =
   except Exception as e:
     raise newException(TlsError, "failed to create SSL context: " & e.msg)
 
-## 将已有 TCP 连接升级为 TLS
+## 将已有 TCP 连接升级为 TLS（客户端模式）
 proc startTls*(conn: Connection, config: TlsConfig = defaultTlsConfig()) =
   if conn.isTls:
     return
@@ -56,7 +56,8 @@ proc startTls*(conn: Connection, config: TlsConfig = defaultTlsConfig()) =
 
   let ctx = createNetSslContext(config)
   try:
-    net.wrapSocket(ctx, conn.socket)
+    # 使用 wrapConnectedSocket 执行完整的客户端握手（含 SNI）
+    net.wrapConnectedSocket(ctx, conn.socket, net.handshakeAsClient, conn.host)
     conn.isTls = true
   except Exception as e:
     raise newException(TlsError, "TLS handshake failed for " & conn.host & ": " & e.msg)

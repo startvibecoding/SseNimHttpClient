@@ -1,28 +1,29 @@
 # SseNimHttpClient
 
-纯 Nim 实现的 SSE HTTP 客户端，从零构建 TCP + TLS，零第三方依赖。
+A pure Nim SSE HTTP client built from scratch over TCP + TLS. Zero third-party dependencies.
 
-## 特性
+## Features
 
-- **零第三方依赖** — 仅用 Nim 标准库
-- **从零构建** — 基于 `net.Socket` 实现 TCP/TLS，手动解析 HTTP/1.1
-- **HTTPS 支持** — 通过标准库 `net` 的 SSL 上下文，支持证书验证开关
-- **SSE 流式传输** — 增量式 Server-Sent Events 解析器
-- **jQuery 风格链式 API** — `client("url").get().then(...).catch(...)`
-- **Sync + Async 双模式** — 同步阻塞与异步非阻塞 API
+- **Zero third-party dependencies** — uses only the Nim standard library
+- **Built from scratch** — TCP/TLS over `net.Socket`, manual HTTP/1.1 parsing
+- **HTTPS support** — via the standard `net` SSL context, with configurable certificate verification
+- **SSE streaming** — incremental Server-Sent Events parser
+- **jQuery-style chained API** — `client("url").get().then(...).catch(...)`
+- **Sync + Async dual mode** — blocking and non-blocking APIs, both support HTTPS
+- **Application-level timeouts** — independent timeouts for connect, send, and recv
 
-## 安装
+## Installation
 
 ```bash
 nimble install
 ```
 
-## 快速开始
+## Quick Start
 
 ```nim
 import sse_nim_http_client
 
-# 同步 GET
+# Synchronous GET
 let res = client("https://api.example.com/data").get()
 res.then(proc (r: Response) =
   echo r.status   # 200
@@ -31,7 +32,7 @@ res.then(proc (r: Response) =
   echo e.msg
 )
 
-# 链式 POST JSON
+# Chained POST JSON
 client("https://api.example.com/users")
   .header("Authorization", "Bearer xxx")
   .post("""{"name":"nim"}""", "application/json")
@@ -39,43 +40,81 @@ client("https://api.example.com/users")
     echo r.json()["id"]
   )
 
-# SSE 流式监听
+# SSE streaming
 client("https://api.example.com/events")
   .sse(proc (ev: SseEvent) =
     echo ev.event, ": ", ev.data
   )
 ```
 
-## 文件结构
+## Async HTTPS
+
+```nim
+import std/asyncdispatch
+import sse_nim_http_client
+
+proc main() {.async.} =
+  let res = await client("https://api.example.com/data")
+    .timeout(5000)
+    .getAsync()
+  echo res.status
+  echo res.text()
+
+waitFor main()
+```
+
+## Timeout Control
+
+```nim
+# Sync: connect, send, and recv are all governed by timeout
+client("https://api.example.com/data")
+  .timeout(5000)   # 5-second timeout
+  .get()
+
+# Async: also supported
+await client("https://api.example.com/data")
+  .timeout(5000)
+  .getAsync()
+```
+
+## Skip Certificate Verification (Debug)
+
+```nim
+client("https://self-signed.local")
+  .insecure()      # skip HTTPS certificate verification
+  .get()
+```
+
+## File Structure
 
 ```
 src/
-├── sse_nim_http_client.nim    # 主入口 / jQuery 风格 API
+├── sse_nim_http_client.nim    # Main entry / jQuery-style API
 ├── core/
-│   ├── url.nim                # URL 解析
-│   ├── connection.nim         # TCP 连接
-│   └── request.nim            # HTTP 请求构建
+│   ├── url.nim                # URL parser
+│   ├── connection.nim         # TCP connection (with timeout)
+│   └── request.nim            # HTTP request builder
 ├── protocols/
-│   └── http11.nim             # HTTP/1.1 响应解析
+│   └── http11.nim             # HTTP/1.1 response parser (with chunked)
 ├── streaming/
-│   └── sse.nim                # SSE 增量解析
+│   └── sse.nim                # SSE incremental parser
 └── ssl/
-    └── openssl.nim            # TLS/SSL 封装
+    └── openssl.nim            # TLS/SSL wrapper
 ```
 
-## 编译
+## Compile
 
 ```bash
-# 需要 -d:ssl 启用 HTTPS 支持
+# -d:ssl is required to enable HTTPS support
 nim c -d:ssl your_app.nim
 ```
 
-## 测试
+## Test
 
 ```bash
 nimble test
 ```
 
-## 许可证
+## License
 
 MIT

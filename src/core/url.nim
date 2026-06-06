@@ -68,6 +68,8 @@ proc parseUrl*(urlStr: string): Url =
 
   #  authority: host[:port]
   var authorityEnd = s.find('/', idx)
+  if authorityEnd < 0: authorityEnd = s.find('?', idx)
+  if authorityEnd < 0: authorityEnd = s.find('#', idx)
   if authorityEnd < 0: authorityEnd = s.len
 
   var authority = s[idx ..< authorityEnd]

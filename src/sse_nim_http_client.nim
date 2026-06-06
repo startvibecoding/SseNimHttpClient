@@ -80,33 +80,33 @@ proc doRequest(builder: ClientBuilder, httpMethod: HttpMethod, body: string = ""
   finally:
     conn.close()
 
-## 内部：异步执行请求
+## 内部：异步执行请求（支持 HTTPS + 超时）
 proc doRequestAsync(builder: ClientBuilder, httpMethod: HttpMethod, body: string = "",
                     contentType: string = ""): Future[Response] {.async.} =
-  # 异步实现使用 asyncnet
   let url = builder.url
-  var sock: AsyncSocket
+  var sock = newAsyncSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
 
   try:
-    sock = newAsyncSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP)
-    await sock.connect(url.host, Port(url.port))
-
-    # HTTPS：Nim 标准库的 async SSL 支持有限，v0.1 先使用同步 SSL
-    # 或者通过异步包装同步连接
-    # 这里我们使用同步方式在异步上下文中执行
-    # 注意：这在 io 密集型场景会阻塞事件循环
-    # v0.2 会重写为完全异步
+    # HTTPS：先 wrap SSL 上下文，再 connect（asyncnet.connect 会自动完成 SSL 握手）
     if url.scheme == "https":
-      # 先简化：异步仅支持 HTTP，HTTPS 抛异常提示
-      raise newException(IOError, "async HTTPS not yet supported in v0.1, use sync API")
+      let sslCtx = createNetSslContext(builder.tlsConfig)
+      asyncnet.wrapSocket(sslCtx, sock)
 
+    # 异步连接（带超时）
+    let connectFut = sock.connect(url.host, Port(url.port))
+    if not await withTimeout(connectFut, builder.timeoutMs):
+      raise newException(ConnectionError, "connection timeout to " & url.host)
+
+    # 构建并发送请求（带超时）
     let req = newRequest(httpMethod, url)
     for k, v in builder.headers.pairs:
       req.header(k, v)
     if body.len > 0:
       req.setBody(body, contentType)
 
-    await sock.send($req)
+    let sendFut = sock.send($req)
+    if not await withTimeout(sendFut, builder.timeoutMs):
+      raise newException(ConnectionError, "send timeout to " & url.host)
 
     # 读取响应
     new(result)
@@ -115,8 +115,11 @@ proc doRequestAsync(builder: ClientBuilder, httpMethod: HttpMethod, body: string
     result.contentLength = -1
     result.isChunked = false
 
-    # 状态行
-    let statusLine = await sock.recvLine()
+    # 状态行（带超时）
+    let statusFut = sock.recvLine()
+    if not await withTimeout(statusFut, builder.timeoutMs):
+      raise newException(ConnectionError, "recv timeout from " & url.host)
+    let statusLine = statusFut.read()
     if statusLine.len == 0:
       raise newException(IOError, "empty response")
     let parsed = parseStatusLine(statusLine)
@@ -124,32 +127,82 @@ proc doRequestAsync(builder: ClientBuilder, httpMethod: HttpMethod, body: string
     result.status = parsed.status
     result.statusText = parsed.statusText
 
-    # 头
+    # 头（带超时）
     while true:
-      let line = await sock.recvLine()
+      let lineFut = sock.recvLine()
+      if not await withTimeout(lineFut, builder.timeoutMs):
+        raise newException(ConnectionError, "recv timeout from " & url.host)
+      let line = lineFut.read()
       if line.len == 0 or line == "\r\n" or line == "":
         break
       let (k, v) = parseHeaderLine(line)
       result.headers[k] = v
 
-    # body
+    # body（带超时）
+    if result.headers.hasKey("transfer-encoding"):
+      let te = result.headers["transfer-encoding"].toLowerAscii()
+      if "chunked" in te:
+        result.isChunked = true
+
     if result.headers.hasKey("content-length"):
       try:
         result.contentLength = result.headers["content-length"].parseInt()
       except ValueError:
         discard
+
+    if result.status == 204 or result.status == 304:
+      discard
+    elif result.isChunked:
+      # async chunked 读取
+      while true:
+        let sizeFut = sock.recvLine()
+        if not await withTimeout(sizeFut, builder.timeoutMs):
+          raise newException(ConnectionError, "recv timeout from " & url.host)
+        var sizeLine = sizeFut.read().strip()
+        let semiPos = sizeLine.find(';')
+        if semiPos >= 0:
+          sizeLine = sizeLine[0 ..< semiPos]
+        var chunkSize: int
+        try:
+          chunkSize = sizeLine.parseHexInt()
+        except ValueError:
+          raise newException(ConnectionError, "invalid chunk size: " & sizeLine)
+        if chunkSize == 0:
+          # trailer
+          while true:
+            let tFut = sock.recvLine()
+            if not await withTimeout(tFut, builder.timeoutMs):
+              raise newException(ConnectionError, "recv timeout from " & url.host)
+            let tLine = tFut.read()
+            if tLine.len == 0 or tLine == "\r\n" or tLine == "":
+              break
+          break
+        let chunkFut = sock.recv(chunkSize)
+        if not await withTimeout(chunkFut, builder.timeoutMs):
+          raise newException(ConnectionError, "recv timeout from " & url.host)
+        result.body.add(chunkFut.read())
+        let crlfFut = sock.recvLine()
+        if not await withTimeout(crlfFut, builder.timeoutMs):
+          raise newException(ConnectionError, "recv timeout from " & url.host)
+        discard crlfFut.read()
+    elif result.contentLength >= 0:
       if result.contentLength > 0:
-        result.body = await sock.recv(result.contentLength)
+        let bodyFut = sock.recv(result.contentLength)
+        if not await withTimeout(bodyFut, builder.timeoutMs):
+          raise newException(ConnectionError, "recv timeout from " & url.host)
+        result.body = bodyFut.read()
     else:
       # 读到关闭
       while true:
-        let chunk = await sock.recv(4096)
+        let chunkFut = sock.recv(4096)
+        if not await withTimeout(chunkFut, builder.timeoutMs):
+          raise newException(ConnectionError, "recv timeout from " & url.host)
+        let chunk = chunkFut.read()
         if chunk.len == 0: break
         result.body.add(chunk)
 
   finally:
-    if sock != nil:
-      sock.close()
+    sock.close()
 
 ## GET
 proc get*(builder: ClientBuilder): HttpResult =

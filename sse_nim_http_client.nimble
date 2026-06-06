@@ -13,9 +13,14 @@ requires "nim >= 2.0.0"
 # Tasks
 
 task test, "Run tests":
-  exec "nim c -r tests/test_basic.nim"
-  exec "nim c -r tests/test_sse.nim"
-  exec "nim c -r tests/test_https.nim"
+  exec "nim c -r -d:ssl tests/test_basic.nim"
+  exec "nim c -r -d:ssl tests/test_url.nim"
+  exec "nim c -r -d:ssl tests/test_request.nim"
+  exec "nim c -r -d:ssl tests/test_http11.nim"
+  exec "nim c -r -d:ssl tests/test_sse.nim"
+  exec "nim c -r -d:ssl tests/test_sse_extended.nim"
+  exec "nim c -r -d:ssl tests/test_https.nim"
+  exec "nim c -r -d:ssl tests/test_errors.nim"
 
 task examples, "Build examples":
   exec "nim c examples/basic_get.nim"

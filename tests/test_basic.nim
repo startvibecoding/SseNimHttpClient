@@ -1,5 +1,5 @@
 import std/[unittest, tables, strutils]
-import ../src/core/[url, connection, request]
+import ../src/core/[url, request]
 import ../src/protocols/http11
 
 suite "URL Parser":
