@@ -1,7 +1,7 @@
 # Package
 
 version       = "0.1.0"
-author        = "SseNimHttpClient Contributors"
+author        = "zhenruyan <admin@pkold.com>"
 description   = "Pure Nim SSE HTTP client built from scratch over TCP + TLS. Zero third-party dependencies."
 license       = "MIT"
 srcDir        = "src"
